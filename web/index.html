@@ -340,6 +340,7 @@ if (CFG.DEMO) { const db=document.getElementById('demoBar'); if (db) db.hidden=f
 
 /* Íconos (trazo de 24px) */
 const ICO = {
+  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 9h18M3 13h18"/><path d="M16 17h2"/>',
   pin:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   nav:'<path d="M3 11 21 3l-8 18-2-8z"/>',
@@ -796,14 +797,14 @@ async function vOrder(id, k, txId, refPayco, boldRef){
       <p>Si ya pagaste, tus boletas aparecen en "Boletas" en unos minutos.</p></div>
       <button class="btn" style="margin-top:20px" onclick="location.reload()">Actualizar</button>`; return;
   }
-  const tix = o.tickets || [];
+  const tix = o.tickets || []; ORDER_TIX = tix; ORDER_EV = o.event;
   app().innerHTML = `<div class="hero c">${orb('check','ok')}<h1>¡Estás dentro!</h1>
     <p>${o.qty} boleta${o.qty===1?'':'s'} para <b style="color:var(--txt)">${esc(o.event.name)}</b>.${session ? ` Quedaron guardadas en tu cuenta de ${APP}.` : ''}</p></div>
-    ${tix.map((t,i)=>passCard(t, o.event, 'oqr_'+i, '')).join('')}
+    ${tix.map((t,i)=>passCard(t, o.event, 'oqr_'+i, saveBtn('o', i))).join('')}
     ${session
       ? `<a class="btn" style="margin-top:22px" href="${siteURL()}#/boletas">Ver mis boletas</a>
          ${o.qty>1?'<p class="note" style="text-align:center">¿Compraste para amigos? Desde "Boletas" se las pasas a su correo.</p>':''}`
-      : `<p class="note" style="text-align:center;margin-top:18px">Toma pantallazo de tu QR. Para volver a verlo cuando quieras, entra a ${esc(APP)} con <b style="color:var(--txt)">${esc(o.buyer_email||'tu correo')}</b>.</p>
+      : `<p class="note" style="text-align:center;margin-top:18px">Guarda tu boleta con el botón de arriba. Para volver a verlo cuando quieras, entra a ${esc(APP)} con <b style="color:var(--txt)">${esc(o.buyer_email||'tu correo')}</b>.</p>
          <a class="btn alt" style="margin-top:12px" href="${siteURL()}#/boletas">Entrar con mi correo</a>`}
     <p class="note" style="text-align:center;margin-top:18px">Orden ${esc(o.reference)} · Total ${COP(o.total)}</p>`;
   tix.forEach((t,i)=>{ try { new QRCode($('oqr_'+i), { text: t.code, width:184, height:184, correctLevel: QRCode.CorrectLevel.M }); } catch(e){} });
@@ -953,6 +954,70 @@ function passCard(t, e, qrId, extra){
     ${extra ? `<div class="pextra">${extra}</div>` : ''}
   </div>`;
 }
+/* Guardar la boleta como imagen (para la galería del celular). Se dibuja en un canvas con el mismo
+   diseño del pase; en iPhone abre "Compartir" (ahí sale "Guardar imagen"), en otros descarga el PNG. */
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+async function ticketImage(t, e, qrEl){
+  try { await document.fonts.ready; } catch(_){}
+  const W = 1080, H = 1920, S = 2.6, cw = 390*S, cx = (W-cw)/2;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#07070a'; x.fillRect(0,0,W,H);
+  const d = new Date(e.starts_at);
+  const hora = d.toLocaleTimeString('es-CO',{timeZone:TZ,hour:'numeric',minute:'2-digit'}).toUpperCase();
+  const fecha = d.toLocaleDateString('es-CO',{timeZone:TZ,day:'numeric',month:'long'});
+  const strip = await loadImg(`${siteURL()}covers/strip-${encodeURIComponent(e.slug||'')}@3x.png`).catch(()=> e.cover_url ? loadImg(e.cover_url).catch(()=>null) : null);
+  const cardH = 1660, cy = (H-cardH)/2;
+  const rr = (X,Y,w,h,r) => { x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r); x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath(); };
+  x.save(); rr(cx,cy,cw,cardH,18*S); x.fillStyle = '#000'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#1d1d24'; x.stroke(); x.clip();
+  // encabezado: cupo. y fecha
+  x.fillStyle = '#f6f6f1'; x.font = `900 ${24*S}px Archivo, "Inter Tight", sans-serif`; x.textBaseline = 'alphabetic';
+  x.fillText('cupo', cx+16*S, cy+44*S); const lw = x.measureText('cupo').width;
+  x.fillStyle = '#c8ff3d'; x.beginPath(); x.arc(cx+16*S+lw+5*S, cy+40*S, 3.6*S, 0, 7); x.fill();
+  x.textAlign = 'right'; x.fillStyle = '#bebec4'; x.font = `700 ${10*S}px Inter, sans-serif`; x.fillText(hora, cx+cw-16*S, cy+28*S);
+  x.fillStyle = '#f6f6f1'; x.font = `500 ${19*S}px Inter, sans-serif`; x.fillText(fecha, cx+cw-16*S, cy+50*S); x.textAlign = 'left';
+  // franja del flyer
+  const sy = cy+66*S, sh = 150*S;
+  if (strip) { const r = Math.max(cw/strip.width, sh/strip.height), iw = strip.width*r, ih = strip.height*r; x.save(); x.beginPath(); x.rect(cx,sy,cw,sh); x.clip(); x.drawImage(strip, cx+(cw-iw)/2, sy+(sh-ih)/2, iw, ih); x.restore(); }
+  const g = x.createLinearGradient(0, sy+sh*.55, 0, sy+sh); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'#000'); x.fillStyle = g; x.fillRect(cx, sy, cw, sh);
+  const lab = (txt, X, Y, right) => { x.textAlign = right?'right':'left'; x.fillStyle = '#bebec4'; x.font = `700 ${10*S}px Inter, sans-serif`; x.fillText(txt, X, Y); };
+  const val = (txt, X, Y, size, right) => { x.textAlign = right?'right':'left'; x.fillStyle = '#f6f6f1'; x.font = `500 ${size*S}px Inter, sans-serif`; x.fillText(txt, X, Y); };
+  let y = sy+sh+28*S;
+  lab('EVENTO', cx+18*S, y); val(e.name, cx+18*S, y+26*S, 20);
+  y += 62*S;
+  lab('BOLETA', cx+18*S, y); val(t.type_name||'', cx+18*S, y+22*S, 16);
+  lab('A NOMBRE DE', cx+cw-18*S, y, true); val(t.holder_name||'', cx+cw-18*S, y+22*S, 16, true);
+  // QR
+  const qs = 184*S, qp = 10*S, qx = cx+(cw-qs-2*qp)/2, qy = y+52*S;
+  rr(qx, qy, qs+2*qp, qs+2*qp, 8*S); x.fillStyle = '#fff'; x.fill();
+  const src = qrEl && (qrEl.querySelector('canvas') || qrEl.querySelector('img'));
+  if (src) { x.imageSmoothingEnabled = false; x.drawImage(src, qx+qp, qy+qp, qs, qs); }
+  x.textAlign = 'center'; x.fillStyle = '#bebec4'; x.font = `500 ${13*S}px "JetBrains Mono", monospace`;
+  x.fillText(t.code.split('').join(String.fromCharCode(8202)), cx+cw/2, qy+qs+2*qp+30*S);
+  x.fillStyle = '#9b9ba8'; x.font = `500 ${12*S}px Inter, sans-serif`;
+  x.fillText('Muestra este QR en la entrada · brillo alto', cx+cw/2, qy+qs+2*qp+56*S);
+  x.restore();
+  return await new Promise(ok => c.toBlob(ok, 'image/png'));
+}
+async function saveTicket(src, i, btn){
+  const t = src === 'o' ? (ORDER_TIX[i]) : MY[i]; const e = src === 'o' ? ORDER_EV : MY[i].event;
+  if (!t) return;
+  const old = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.textContent = 'Preparando…'; }
+  try {
+    const blob = await ticketImage(t, e, $((src==='o'?'oqr_':'qr_')+i));
+    const name = `boleta-${(e.name||'cupo').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${t.code}.png`;
+    const file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: e.name }); } catch(err) { if (err && err.name !== 'AbortError') throw err; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      toast('Boleta guardada en tus descargas');
+    }
+  } catch(err) { console.error(err); toast('No se pudo guardar. Toma pantallazo de tu QR.'); }
+  if (btn) { btn.disabled = false; btn.innerHTML = old; }
+}
+const saveBtn = (src, i) => `<button class="btn sm" style="width:100%;margin:0 0 10px" onclick="saveTicket('${src}',${i},this)">${icon('download')} Guardar boleta en mi celular</button>`;
+let ORDER_TIX = [], ORDER_EV = null;
 let MY = [];
 const walletURL = code => `${CFG.SUPABASE_URL}/functions/v1/wallet-pass?code=${encodeURIComponent(code)}`;
 async function vMyTickets(){
@@ -963,6 +1028,7 @@ async function vMyTickets(){
   const past = MY.filter(t=>!upcoming.includes(t));
   const card = (t,i) => { const e=t.event; return passCard(t, e, 'qr_'+i, `
     ${t.transfers>0?'<span class="badge" style="margin:0 0 10px">Te la pasaron</span>':''}
+    ${saveBtn('my', i)}
     ${CFG.APPLE_WALLET && !t.checked_in_at ? `<a class="wallet" href="${esc(walletURL(t.code))}" aria-label="Agregar a Apple Wallet">${icon('wallet')}<span><small>Agregar a</small>Apple Wallet</span></a>`:''}
     <div class="acts">${!t.checked_in_at && e.allow_transfers ? `<button class="btn alt sm" onclick="openTransfer(${i})">${icon('send')} Transferir</button>`:''}
       <a class="btn alt sm" href="#/e/${e.slug}">Ver evento</a></div>`); };
