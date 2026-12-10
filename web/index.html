@@ -679,7 +679,7 @@ function openTickets(){
       ${s.ok?`<div class="qty"><button onclick="setQty('${t.id}',-1)" aria-label="Quitar una ${esc(t.name)}">−</button><span id="q_${t.id}" aria-live="polite">${CART[t.id]||0}</span><button onclick="setQty('${t.id}',1)" aria-label="Agregar una ${esc(t.name)}">+</button></div>`:''}</div>`}).join('')}</div>
     <div class="sum" id="sum" style="margin-top:12px"></div>
     <button class="btn" id="buyBtn" style="margin-top:14px" onclick="startPayment()" disabled>Elige tus boletas</button>
-    <div class="secure">${icon('shield')} Pago seguro con Mercado Pago · tarjeta o PSE</div>
+    <div class="secure">${icon('shield')} Pago seguro con Bold · Apple Pay, tarjeta, PSE o Nequi</div>
     ${e.allow_transfers!==false?'<p class="note" style="text-align:center">Puedes pasarle boletas a tus amigos con su correo.</p>':''}`);
   updSum();
 }
