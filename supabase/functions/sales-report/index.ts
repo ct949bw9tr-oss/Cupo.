@@ -1,5 +1,5 @@
 // Reporte de ventas en CSV para Google Sheets (=IMPORTDATA).
-// GET ?slug=<evento>&key=<llave>. La llave se compara con su hash en report_keys (solo servidor). Sin datos personales: solo referencia, fecha, batch y montos.
+// GET ?slug=<evento>&key=<llave>. La llave se compara con su hash en report_keys (solo servidor). Incluye el nombre del comprador (no correo ni celular); la llave solo la tiene el organizador.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -35,15 +35,15 @@ Deno.serve(async (req) => {
   if (!rk || !safeEq(await sha256(key), rk.key_hash)) return new Response("forbidden", { status: 403 });
 
   const { data: orders, error } = await sb.from("orders")
-    .select("reference, paid_at, items, qty, subtotal, platform_fee, gateway_fee, total")
+    .select("reference, paid_at, buyer_name, items, qty, subtotal, platform_fee, gateway_fee, total")
     .eq("event_id", ev.id).eq("status", "paid").order("paid_at", { ascending: true });
   if (error) return new Response("error", { status: 500 });
 
-  const rows = [["Fecha pago", "Referencia", "Batch", "Boletas", "Precio boletas", "Cargo Cupo", "Comision pasarela (est.)", "Total pagado"]];
+  const rows = [["Fecha pago", "Referencia", "Comprador", "Batch", "Boletas", "Precio boletas", "Cargo Cupo", "Comision pasarela (est.)", "Total pagado"]];
   for (const o of orders ?? []) {
     const batch = [...new Set((o.items ?? []).map((i: { name: string }) => i.name))].join(" + ");
     rows.push([
-      o.paid_at ? fmt.format(new Date(o.paid_at)) : "", o.reference, batch, o.qty,
+      o.paid_at ? fmt.format(new Date(o.paid_at)) : "", o.reference, (o.buyer_name ?? "").trim(), batch, o.qty,
       o.subtotal, o.platform_fee ?? 0, o.gateway_fee ?? 0, o.total,
     ]);
   }
