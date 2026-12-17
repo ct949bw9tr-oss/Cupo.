@@ -1,0 +1,25 @@
+{
+  "appId": "co.cupo.app",
+  "appName": "Cupo",
+  "webDir": "www",
+  "server": {
+    "url": "https://cupo-beryl.vercel.app",
+    "errorPath": "index.html",
+    "allowNavigation": [
+      "cupo-beryl.vercel.app",
+      "xlkyrtjtwyzpmjsdokgn.supabase.co",
+      "*.bold.co",
+      "*.mercadopago.com",
+      "*.mercadopago.com.co",
+      "*.mercadolibre.com",
+      "*.pse.com.co",
+      "*.epayco.co",
+      "*.epayco.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#07070a",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

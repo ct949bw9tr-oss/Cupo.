@@ -1,0 +1,42 @@
+# Compila la app de iPhone de Cupo (carpeta app/) y la sube a App Store Connect (TestFlight).
+# Se usa en codemagic.io, sin necesidad de Mac. Requisitos en Codemagic:
+#  - Integración "App Store Connect" con una API key de Apple, guardada con el nombre "cupo_asc".
+#  - Firma automática de iOS para el bundle id co.cupo.app (Codemagic crea el certificado y el perfil).
+workflows:
+  ios-appstore:
+    name: Cupo iOS (App Store)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: cupo_asc
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: co.cupo.app
+      node: 22
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events: []        # solo se compila cuando tú le das "Start new build"
+    scripts:
+      - name: Instalar dependencias
+        script: cd app && npm ci
+      - name: Sincronizar Capacitor
+        script: cd app && npx cap sync ios
+      - name: Firma
+        script: xcode-project use-profiles
+      - name: Número de compilación
+        script: |
+          cd app/ios/App
+          agvtool new-version -all $(date +%Y%m%d%H%M)   # cada compilación sube con un número nuevo
+      - name: Compilar .ipa
+        script: |
+          xcode-project build-ipa \
+            --workspace app/ios/App/App.xcworkspace \
+            --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

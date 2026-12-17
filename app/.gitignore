@@ -1,0 +1,5 @@
+node_modules/
+ios/App/Pods/
+ios/App/App/public/
+ios/DerivedData/
+ios/App/App.xcworkspace/xcuserdata/

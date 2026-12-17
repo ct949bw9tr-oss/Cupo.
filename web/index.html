@@ -18,6 +18,12 @@
 <meta property="og:url" content="https://cupo-beryl.vercel.app/">
 <meta name="twitter:card" content="summary_large_image">
 <title>Cupo</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cupo">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..900&family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -496,7 +502,7 @@ async function route(){
   if (qs.get('o') && qs.get('k') && location.hash === '') { renderTabs('boletas'); return vOrder(qs.get('o'), qs.get('k'), qs.get('payment_id') || qs.get('collection_id'), qs.get('ref_payco'), qs.get('bold-order-id')); }
   const [a,b,c] = location.hash.replace(/^#\/?/,'').split('/');
   app().classList.toggle('narrow', !['','e'].includes(a||''));
-  renderTabs(a==='e'?'':(['flyer','editar','scan','evento','admin','login'].includes(a)?'panel':a||''));
+  renderTabs(a==='e'?'':(['flyer','editar','scan','evento','admin','login','privacidad','soporte'].includes(a)?'panel':a||''));
   window.scrollTo(0,0);
   try {
     switch(a||''){
@@ -512,6 +518,8 @@ async function route(){
       case 'flyer': return await requireAuth(()=>vFlyer(b));
       case 'scan': return await requireAuth(()=>vScan(b));
       case 'admin': return await requireAuth(()=>vAdmin());
+      case 'privacidad': return vPrivacy();
+      case 'soporte': return vSupport();
       default: location.hash = '#/';
     }
   } catch(err) {
@@ -539,7 +547,7 @@ function vLogin(){
     <input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="tucorreo@gmail.com" value="${esc(LOGIN_EMAIL)}" required>
     <button class="btn" id="lBtn" style="margin-top:16px">Enviarme el código</button>
   </form>
-  <p class="note" style="text-align:center;margin-top:14px">Al entrar aceptas los términos y la política de datos de ${esc(APP)}.</p>`;
+  <p class="note" style="text-align:center;margin-top:14px">Al entrar aceptas la <a href="#/privacidad">política de privacidad</a> de ${esc(APP)}.</p>`;
   setTimeout(()=>$('em')?.focus(), 50);
 }
 async function sendCode(){
@@ -1105,7 +1113,42 @@ async function vPanel(){
     : `<div class="card empty" style="padding:32px 16px"><div class="orb">${icon('ticket')}</div><b>Crea tu primer evento</b>Empieza a vender boletas en minutos.<a class="btn sm" href="#/nuevo">Crear evento</a></div>`}</div>
     ${profile?.is_admin?`<a class="btn alt" href="#/admin" style="margin-top:10px">${icon('wallet')} Ganancias de la plataforma</a>`:''}
     <button class="btn alt" style="margin-top:10px" onclick="editName()">Cambiar mi nombre</button>
-    <button class="btn alt" style="margin-top:10px" onclick="sb.auth.signOut()">Cerrar sesión</button>`;
+    <button class="btn alt" style="margin-top:10px" onclick="sb.auth.signOut()">Cerrar sesión</button>
+    <p class="small muted" style="text-align:center;margin-top:18px"><a href="#/privacidad">Privacidad</a> · <a href="#/soporte">Ayuda</a> · <a href="javascript:askDeleteAccount()" style="color:var(--bad)">Eliminar mi cuenta</a></p>`;
+}
+function askDeleteAccount(){
+  modal(`<h2>Eliminar tu cuenta</h2>
+    <p class="small muted" style="margin-top:10px">Se borra tu cuenta de Cupo y tu nombre. Las boletas que compraste siguen siendo tuyas: quedan guardadas con tu correo y las vuelves a ver si entras otra vez con ese correo. Esto no se puede deshacer.</p>
+    <button class="btn" id="delAccBtn" style="margin-top:16px;background:var(--bad);color:#fff" onclick="deleteAccount()">Sí, eliminar mi cuenta</button>
+    <button class="btn alt" style="margin-top:10px" onclick="closeModal()">Cancelar</button>`);
+}
+async function deleteAccount(){
+  const b = $('delAccBtn'); if (b) { b.disabled = true; b.textContent = 'Eliminando…'; }
+  const { data, error } = await sb.rpc('delete_my_account');
+  if (error || !data?.ok) { closeModal(); return toast(data?.error || error?.message || 'No se pudo eliminar la cuenta.'); }
+  closeModal(); await sb.auth.signOut(); toast('Tu cuenta fue eliminada'); location.hash = '#/';
+}
+function vPrivacy(){
+  app().innerHTML = `<a href="#/" class="back">${icon('back')} Inicio</a>
+  <div class="hero"><h1>Privacidad</h1><p>Última actualización: 17 de diciembre de 2026</p></div>
+  <div class="card small" style="line-height:1.6">
+    <p><b>Qué datos guardamos.</b> Tu correo (para entrar con un código y recibir tus boletas), tu nombre, las boletas que compras o te pasan, y las compras que haces (evento, cantidad, valor y fecha). Si organizas eventos, también los datos de tus eventos y la cuenta donde quieres recibir tu plata.</p>
+    <p style="margin-top:10px"><b>Pagos.</b> Los pagos los procesa la pasarela de pago (Bold o Mercado Pago). Cupo nunca ve ni guarda los datos de tu tarjeta.</p>
+    <p style="margin-top:10px"><b>Para qué los usamos.</b> Para venderte boletas, mandarte tu QR por correo, dejarte entrar al evento y que el organizador sepa quién compró (ve tu nombre y tu correo). No vendemos tus datos ni los usamos para publicidad de terceros, y la app no te rastrea entre otras apps.</p>
+    <p style="margin-top:10px"><b>Con quién se comparten.</b> Con el organizador del evento al que compras, con la pasarela de pago, y con los servicios que usamos para funcionar: Supabase (base de datos), Vercel (la página) y Brevo (correos).</p>
+    <p style="margin-top:10px"><b>Borrar tu cuenta.</b> Entra a Perfil y toca "Eliminar mi cuenta". Las compras se conservan como registro de pago. Si quieres que borremos todo, escríbenos.</p>
+    <p style="margin-top:10px"><b>Contacto.</b> <a href="mailto:cuposupport@gmail.com">cuposupport@gmail.com</a> · Barranquilla, Colombia.</p>
+  </div>`;
+}
+function vSupport(){
+  app().innerHTML = `<a href="#/" class="back">${icon('back')} Inicio</a>
+  <div class="hero"><h1>Ayuda</h1><p>¿Algo no funcionó? Te ayudamos.</p></div>
+  <div class="card small" style="line-height:1.6">
+    <p><b>No me llegó la boleta.</b> Revisa el spam. También la encuentras en "Boletas" entrando con el mismo correo con el que compraste.</p>
+    <p style="margin-top:10px"><b>Escribí mal mi correo.</b> Escríbenos con tu nombre y el número de orden (empieza por CUP-) y te la pasamos al correo correcto.</p>
+    <p style="margin-top:10px"><b>Quiero pasarle mi boleta a alguien.</b> En "Boletas" toca la boleta y luego "Transferir".</p>
+    <p style="margin-top:10px"><b>Contacto:</b> <a href="mailto:cuposupport@gmail.com">cuposupport@gmail.com</a></p>
+  </div>`;
 }
 /* ---------- Saldo y retiros del organizador ---------- */
 let BAL = {};

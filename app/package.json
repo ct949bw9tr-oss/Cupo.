@@ -1,0 +1,16 @@
+{
+  "name": "cupo-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cupo para iPhone: la app abre cupo-beryl.vercel.app dentro de una app nativa (Capacitor).",
+  "scripts": {
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
+}
